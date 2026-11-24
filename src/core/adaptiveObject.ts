@@ -335,4 +335,25 @@ export class ConstantObject implements IAdaptiveObject {
   set level(_v: number) {
     /* no-op */
   }
+
+  // The marking callbacks every adaptive object has. A constant is never
+  // marked, so none of them ever runs; they are here so that code written
+  // against "an aval" (a binding that follows its value) works on a
+  // constant as it is — as in FSharp.Data.Adaptive, where the callbacks
+  // are extensions of IAdaptiveObject.
+  addMarkingCallback(_callback: () => void): IDisposable {
+    return NEVER;
+  }
+  addWeakMarkingCallback(_callback: () => void): IDisposable {
+    return NEVER;
+  }
+  onNextMarking(_callback: () => void): IDisposable {
+    return NEVER;
+  }
+  onWeakNextMarking(_callback: () => void): IDisposable {
+    return NEVER;
+  }
 }
+
+/** The subscription of a callback that is never called. */
+const NEVER: IDisposable = { dispose(): void { /* nothing to remove */ } };
