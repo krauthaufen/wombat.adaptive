@@ -907,6 +907,27 @@ function anyConstant(vals: ReadonlyArray<aval<unknown>>): boolean {
   return false;
 }
 
+/**
+ * Two inputs of which exactly one is constant: the constant's value is
+ * closed over directly — one closure, no partition arrays. (A leaf's own
+ * trafo under a static parent is this shape, once per leaf.)
+ */
+function closeOverOneOfTwo<R>(
+  vals: ReadonlyArray<aval<unknown>>,
+  f: (...vs: unknown[]) => R,
+): { dynamic: aval<unknown>; mapping: (a: unknown) => R } | undefined {
+  if (vals.length !== 2) return undefined;
+  const v0 = vals[0]!;
+  const v1 = vals[1]!;
+  if (v0.isConstant === v1.isConstant) return undefined;
+  if (v0.isConstant) {
+    const c = force(v0);
+    return { dynamic: v1, mapping: (b) => f(c, b) };
+  }
+  const c = force(v1);
+  return { dynamic: v0, mapping: (a) => f(a, c) };
+}
+
 function mapInternal<R>(
   vals: ReadonlyArray<aval<unknown>>,
   f: (...vs: unknown[]) => R,
@@ -925,6 +946,9 @@ function mapInternal<R>(
       default: return new MapNVal<R>([...vals], f);
     }
   }
+
+  const one = closeOverOneOfTwo(vals, f);
+  if (one !== undefined) return new MapVal<unknown, R>(one.mapping, one.dynamic);
 
   const { allConstant, constantValues, dynamicVals, dynamicIndices } =
     partitionConstants(vals);
@@ -974,6 +998,9 @@ function bindInternal<R>(
       default: break; // fall through to the generic path below
     }
   }
+
+  const one = closeOverOneOfTwo(vals, f);
+  if (one !== undefined) return new BindVal<unknown, R>(one.mapping, one.dynamic);
 
   const { allConstant, constantValues, dynamicVals, dynamicIndices } =
     partitionConstants(vals);
